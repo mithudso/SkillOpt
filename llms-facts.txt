@@ -259,11 +259,11 @@ The `skilltask` item field `id` is required and must be unique. — skillopt/env
 The `skilltask` prompt comes from `input`, `prompt` or `question`. — skillopt/envs/skilltask/dataloader.py:21-23
 A `skilltask` item needs `expected` (or `answer`) or a `rubric`. — skillopt/envs/skilltask/dataloader.py:24-30
 The `skilltask` grader choices are auto, exact, contains, judge; `auto` picks judge when a rubric exists else contains. — skillopt/envs/skilltask/adapter.py:40-41
-The `skilltask` judge calls `chat_optimizer` and expects JSON `{"score": 0..1, "reason": ...}`. — skillopt/envs/skilltask/rollout.py:12-16
-A judge score at or above `pass_threshold` (default 0.7) counts as hard pass. — skillopt/envs/skilltask/rollout.py:55
-The `skilltask` target call uses `chat_target(system=skill_content, user=<prompt>)`. — skillopt/envs/skilltask/rollout.py:62-63
-A failed `skilltask` target call scores 0 instead of aborting the batch. — skillopt/envs/skilltask/rollout.py:64-66
-`skilltask` writes `predictions/<id>/conversation.json` and `rollouts.json`. — skillopt/envs/skilltask/rollout.py:71-79
+The `skilltask` judge calls `chat_optimizer` and expects JSON `{"score": 0..1, "reason": ...}`; a reply without JSON is retried once. — skillopt/envs/skilltask/rollout.py:26-49, skillopt/envs/skilltask/rollout.py:86-91
+A judge score at or above `pass_threshold` (default 0.7) counts as hard pass. — skillopt/envs/skilltask/rollout.py:92
+The `skilltask` target call uses `chat_target(system=skill_content, user=<prompt>)`. — skillopt/envs/skilltask/rollout.py:100-101
+A failed `skilltask` target call scores 0 instead of aborting the batch. — skillopt/envs/skilltask/rollout.py:102-104
+`skilltask` writes `predictions/<id>/conversation.json` and `rollouts.json`. — skillopt/envs/skilltask/rollout.py:118, skillopt/envs/skilltask/rollout.py:158
 `configs/skilltask/default.yaml` uses `model.backend: claude_chat`, optimizer `opus`, target `sonnet`. — configs/skilltask/default.yaml:6-9
 `configs/skilltask/default.yaml` sets 3 epochs, batch size 8, learning rate 3, split ratio `5:3:2`. — configs/skilltask/default.yaml:12-42
 `configs/skilltask/default.yaml` sets `evaluation.gate_metric: mixed` with `gate_mixed_weight: 0.5` for small task sets. — configs/skilltask/default.yaml:32-35

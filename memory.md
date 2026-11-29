@@ -16,6 +16,11 @@ Versioned log of work on this fork (independent of package version 0.2.0). Newes
 - TASK-284: skilltask `grade()` runs outside the try in `_rollout_one`, so one judge exception aborts the batch; `env.exec_timeout` is ignored by `SkillTaskAdapter`.
 - TASK-125: run `skillopt-run` on a real skill with a hard task set to measure a gain.
 
+## v0.3 - 2026-11-29
+
+**Completed**
+- skilltask judge grades only (`skillopt/envs/skilltask/rollout.py`). Reason: with a sonnet optimizer on claude CLI 2.1.332 the `claude_chat` judge, a Claude Code agent, carried out imperative tasks ("remove the duplicate skill") instead of grading: 19 of 72 rubric rollouts of a skills-audit run returned no JSON and scored 0 whatever the target said. The judge now gets the task quoted in `<task>` tags with an instruction not to perform it, a system prompt that says it only scores, and one retry without JSON. It also sees the no-tools preamble the target got, so "describes the right command" answers are not marked down for not running it. Replay on the same stored responses: old prompt 4/4 without JSON, new prompt 0/19; with the preamble, two plan answers rose from 0.45 to 0.8 and 0.9 while two wrong answers stayed at 0.05-0.2. Evidence: mithudso/skills `docs/history/skillopt-efficacy-2026-11-29.md`.
+
 ## v0.2 - 2026-10-05 (logged retroactively)
 
 **Completed**
