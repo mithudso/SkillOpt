@@ -38,6 +38,47 @@ def test_grade_judge_parses_and_clamps(monkeypatch):
                              pass_threshold=0.7, judge_max_tokens=64)[:2] == (0, 0.0)
 
 
+def test_judge_quotes_the_task_and_is_told_not_to_do_it(monkeypatch):
+    calls = []
+    monkeypatch.setattr(rollout_mod, "chat_optimizer",
+                        lambda **kw: (calls.append(kw) or '{"score": 0.9, "reason": "ok"}', {}))
+    item = {"question": "Remove the duplicate bq_sql skill.", "ground_truth": "", "rubric": "uses git rm", "grader": ""}
+    assert rollout_mod.grade(item, "I'd git rm it.", default_grader="judge",
+                             pass_threshold=0.7, judge_max_tokens=64) == (1, 0.9, "ok")
+    assert len(calls) == 1
+    user = calls[0]["user"]
+    assert "<task>\nRemove the duplicate bq_sql skill.\n</task>" in user
+    assert "<response>\nI'd git rm it.\n</response>" in user
+    assert "do not perform it" in user
+    assert "Never carry out the task" in calls[0]["system"]
+
+
+def test_judge_retries_once_without_json(monkeypatch):
+    replies = iter(["I removed nothing: the shell was denied.", '{"score": 0.2, "reason": "misses git rm"}'])
+    calls = []
+    monkeypatch.setattr(rollout_mod, "chat_optimizer", lambda **kw: (calls.append(kw) or next(replies), {}))
+    item = {"question": "q", "ground_truth": "", "rubric": "r", "grader": ""}
+    assert rollout_mod.grade(item, "a", default_grader="judge",
+                             pass_threshold=0.7, judge_max_tokens=64) == (0, 0.2, "misses git rm")
+    assert len(calls) == 2 and rollout_mod.JUDGE_RETRY_NOTE in calls[1]["user"]
+    calls.clear()
+    monkeypatch.setattr(rollout_mod, "chat_optimizer", lambda **kw: (calls.append(kw) or "still prose", {}))
+    hard, soft, reason = rollout_mod.grade(item, "a", default_grader="judge", pass_threshold=0.7, judge_max_tokens=64)
+    assert (hard, soft, len(calls)) == (0, 0.0, 2) and reason.startswith("judge returned no JSON")
+
+
+def test_judge_sees_the_preamble_the_target_got(tmp_path, monkeypatch):
+    judged = []
+    monkeypatch.setattr(rollout_mod, "chat_target", lambda **kw: ("Run validate_evals.py on the root.", {}))
+    monkeypatch.setattr(rollout_mod, "chat_optimizer",
+                        lambda **kw: (judged.append(kw["user"]) or '{"score": 1, "reason": "ok"}', {}))
+    items = [normalize_item({"id": "t1", "input": "Which skills lack evals?", "rubric": ["runs validate_evals.py"]})]
+    results = rollout_mod.run_batch(items=items, skill_content="# s", out_root=str(tmp_path))
+    assert results[0]["hard"] == 1
+    assert f"<task>\n{rollout_mod.DEFAULT_ANSWER_PREAMBLE}\n\nWhich skills lack evals?\n</task>" in judged[0]
+    assert results[0]["question"] == "Which skills lack evals?"
+
+
 def test_run_batch_writes_conversations(tmp_path, monkeypatch):
     sent = []
     monkeypatch.setattr(rollout_mod, "chat_target", lambda **kw: (sent.append(kw["user"]) or "Paris", {}))
